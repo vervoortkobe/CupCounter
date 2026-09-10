@@ -1,25 +1,22 @@
+import type {
+  Project,
+  Laadbon,
+  Retourbon,
+  Wasrapport,
+  WasrapportWithGroups,
+  CupType,
+  Photo,
+  CreateProjectInput,
+  UpdateProjectInput,
+  CreateLaadbonInput,
+  UpdateLaadbonInput,
+  CreateRetourbonInput,
+  UpdateRetourbonInput,
+  CreateWasrapportInput,
+  UpdateWasrapportInput
+} from "./types"
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api"
-
-async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-    ...options,
-  })
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: "Unknown error" }))
-    throw new Error(error.message || `HTTP error ${response.status}`)
-  }
-
-  if (response.status === 204) {
-    return undefined as T
-  }
-
-  return response.json()
-}
 
 export const api = {
   projects: {
@@ -33,30 +30,30 @@ export const api = {
   },
 
   loadNotes: {
-    list: (projectId: number) => fetchApi<LoadNote[]>(`/projects/${projectId}/load-notes`),
-    get: (id: number) => fetchApi<LoadNote>(`/load-notes/${id}`),
-    create: (projectId: number, data: CreateLoadNoteInput) => fetchApi<LoadNote>(`/projects/${projectId}/load-notes`, { method: "POST", body: JSON.stringify(data) }),
-    update: (id: number, data: UpdateLoadNoteInput) => fetchApi<LoadNote>(`/load-notes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    list: (projectId: number) => fetchApi<Laadbon[]>(`/projects/${projectId}/load-notes`),
+    get: (id: number) => fetchApi<Laadbon>(`/load-notes/${id}`),
+    create: (projectId: number, data: CreateLaadbonInput) => fetchApi<Laadbon>(`/projects/${projectId}/load-notes`, { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: UpdateLaadbonInput) => fetchApi<Laadbon>(`/load-notes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     delete: (id: number) => fetchApi<void>(`/load-notes/${id}`, { method: "DELETE" }),
   },
 
   returnNotes: {
-    list: (projectId: number) => fetchApi<ReturnNote[]>(`/projects/${projectId}/return-notes`),
-    get: (id: number) => fetchApi<ReturnNote>(`/return-notes/${id}`),
-    create: (projectId: number, data: CreateReturnNoteInput) => fetchApi<ReturnNote>(`/projects/${projectId}/return-notes`, { method: "POST", body: JSON.stringify(data) }),
-    update: (id: number, data: UpdateReturnNoteInput) => fetchApi<ReturnNote>(`/return-notes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    list: (projectId: number) => fetchApi<Retourbon[]>(`/projects/${projectId}/return-notes`),
+    get: (id: number) => fetchApi<Retourbon>(`/return-notes/${id}`),
+    create: (projectId: number, data: CreateRetourbonInput) => fetchApi<Retourbon>(`/projects/${projectId}/return-notes`, { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: UpdateRetourbonInput) => fetchApi<Retourbon>(`/return-notes/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     delete: (id: number) => fetchApi<void>(`/return-notes/${id}`, { method: "DELETE" }),
   },
 
   washReports: {
-    list: (projectId: number) => fetchApi<WashReport[]>(`/projects/${projectId}/wash-reports`),
-    listWithGroups: (projectId: number) => fetchApi<WashReportWithGroups[]>(`/projects/${projectId}/wash-reports/groups`),
-    get: (id: number) => fetchApi<WashReport>(`/wash-reports/${id}`),
-    getWithGroups: (id: number) => fetchApi<WashReportWithGroups>(`/wash-reports/${id}/groups`),
-    create: (projectId: number, data: CreateWashReportInput) => fetchApi<WashReport>(`/projects/${projectId}/wash-reports`, { method: "POST", body: JSON.stringify(data) }),
-    update: (id: number, data: UpdateWashReportInput) => fetchApi<WashReport>(`/wash-reports/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    list: (projectId: number) => fetchApi<Wasrapport[]>(`/projects/${projectId}/wash-reports`),
+    listWithGroups: (projectId: number) => fetchApi<WasrapportWithGroups[]>(`/projects/${projectId}/wash-reports/groups`),
+    get: (id: number) => fetchApi<Wasrapport>(`/wash-reports/${id}`),
+    getWithGroups: (id: number) => fetchApi<WasrapportWithGroups>(`/wash-reports/${id}/groups`),
+    create: (projectId: number, data: CreateWasrapportInput) => fetchApi<Wasrapport>(`/projects/${projectId}/wash-reports`, { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: UpdateWasrapportInput) => fetchApi<Wasrapport>(`/wash-reports/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     delete: (id: number) => fetchApi<void>(`/wash-reports/${id}`, { method: "DELETE" }),
-    finish: (id: number) => fetchApi<WashReport>(`/wash-reports/${id}/finish`, { method: "PATCH" }),
+    finish: (id: number) => fetchApi<Wasrapport>(`/wash-reports/${id}/finish`, { method: "PATCH" }),
   },
 
   cupTypes: {
@@ -93,4 +90,20 @@ export const api = {
   },
 }
 
-export type { Project, LoadNote, ReturnNote, WashReport, WashReportWithGroups, CupType, Photo, CreateProjectInput, UpdateProjectInput, CreateLoadNoteInput, UpdateLoadNoteInput, CreateReturnNoteInput, UpdateReturnNoteInput, CreateWashReportInput, UpdateWashReportInput, CreateCupTypeInput, UpdateCupTypeInput } from "./types"
+export type {
+  Project,
+  Laadbon,
+  Retourbon,
+  Wasrapport,
+  WasrapportWithGroups,
+  CupType,
+  Photo,
+  CreateProjectInput,
+  UpdateProjectInput,
+  CreateLaadbonInput,
+  UpdateLaadbonInput,
+  CreateRetourbonInput,
+  UpdateRetourbonInput,
+  CreateWasrapportInput,
+  UpdateWasrapportInput
+}

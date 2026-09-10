@@ -13,6 +13,7 @@ import { toast } from "@/lib/use-toast"
 import { api, type CupType } from "@/lib/api"
 import { useRouter } from "next/navigation"
 import { format } from "date-fns"
+import { NavBar } from "@/components/ui/navbar"
 import { X, Check, Loader2, Plus, Trash2, Edit, Pencil, Circle } from "lucide-react"
 
 export default function CupTypesPage() {
@@ -101,14 +102,7 @@ export default function CupTypesPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card px-4 py-4 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Bekertypes</h1>
-          <nav className="flex items-center gap-2">
-            <Link href="/" className="text-muted-foreground hover:text-foreground transition-colors">Projecten</Link>
-          </nav>
-        </div>
-      </header>
+      <NavBar />
 
       <main className="flex-1 p-4 max-w-7xl mx-auto w-full">
         <div className="flex items-center justify-between mb-6">
