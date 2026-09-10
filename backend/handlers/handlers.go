@@ -89,12 +89,12 @@ func DeleteProject(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var loadNotes, retourbonnen, washReports, photos int64
-	database.DB.Model(&models.Laadbon{}).Where("project_id = ?", project.ID).Count(&loadNotes)
+	var laadbons, retourbonnen, wasrapports, photos int64
+	database.DB.Model(&models.Laadbon{}).Where("project_id = ?", project.ID).Count(&laadbons)
 	database.DB.Model(&models.Retourbon{}).Where("project_id = ?", project.ID).Count(&retourbonnen)
-	database.DB.Model(&models.Wasrapport{}).Where("project_id = ?", project.ID).Count(&washReports)
+	database.DB.Model(&models.Wasrapport{}).Where("project_id = ?", project.ID).Count(&wasrapports)
 	database.DB.Model(&models.Picture{}).Where("project_id = ?", project.ID).Count(&photos)
-	if loadNotes > 0 || retourbonnen > 0 || washReports > 0 || photos > 0 {
+	if laadbons > 0 || retourbonnen > 0 || wasrapports > 0 || photos > 0 {
 		return fiber.NewError(fiber.StatusConflict, "Project kan niet worden verwijderd zolang er nog bonnen, rapporten of picture's bestaan")
 	}
 	database.DB.Delete(&project)
@@ -121,7 +121,7 @@ func ReopenProject(c *fiber.Ctx) error {
 	return c.JSON(project)
 }
 
-func getLoadNote(c *fiber.Ctx) (models.Laadbon, error) {
+func getLaadbon(c *fiber.Ctx) (models.Laadbon, error) {
 	id, err := c.ParamsInt("id")
 	if err != nil {
 		return models.Laadbon{}, fiber.NewError(fiber.StatusBadRequest, "Invalid laadbonnen ID")
@@ -143,7 +143,7 @@ func GetLaadbonnen(c *fiber.Ctx) error {
 	return c.JSON(laadbonnen)
 }
 
-func CreateLoadNote(c *fiber.Ctx) error {
+func CreateLaadbon(c *fiber.Ctx) error {
 	projectID, err := c.ParamsInt("projectId")
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
@@ -189,16 +189,16 @@ func CreateLoadNote(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(laadbon)
 }
 
-func GetLoadNote(c *fiber.Ctx) error {
-	laadbon, err := getLoadNote(c)
+func GetLaadbon(c *fiber.Ctx) error {
+	laadbon, err := getLaadbon(c)
 	if err != nil {
 		return err
 	}
 	return c.JSON(laadbon)
 }
 
-func UpdateLoadNote(c *fiber.Ctx) error {
-	laadbon, err := getLoadNote(c)
+func UpdateLaadbon(c *fiber.Ctx) error {
+	laadbon, err := getLaadbon(c)
 	if err != nil {
 		return err
 	}
@@ -246,8 +246,8 @@ func UpdateLoadNote(c *fiber.Ctx) error {
 	return c.JSON(laadbon)
 }
 
-func DeleteLoadNote(c *fiber.Ctx) error {
-	laadbon, err := getLoadNote(c)
+func DeleteLaadbon(c *fiber.Ctx) error {
+	laadbon, err := getLaadbon(c)
 	if err != nil {
 		return err
 	}
@@ -255,7 +255,7 @@ func DeleteLoadNote(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-func getReturnNote(c *fiber.Ctx) (models.Retourbon, error) {
+func getRetourbon(c *fiber.Ctx) (models.Retourbon, error) {
 	id, err := c.ParamsInt("id")
 	if err != nil {
 		return models.Retourbon{}, fiber.NewError(fiber.StatusBadRequest, "Invalid return note ID")
@@ -277,7 +277,7 @@ func GetRetourbonnen(c *fiber.Ctx) error {
 	return c.JSON(retourbonnen)
 }
 
-func CreateReturnNote(c *fiber.Ctx) error {
+func CreateRetourbon(c *fiber.Ctx) error {
 	projectID, err := c.ParamsInt("projectId")
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
@@ -317,16 +317,16 @@ func CreateReturnNote(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(retourbon)
 }
 
-func GetReturnNote(c *fiber.Ctx) error {
-	retourbon, err := getReturnNote(c)
+func GetRetourbon(c *fiber.Ctx) error {
+	retourbon, err := getRetourbon(c)
 	if err != nil {
 		return err
 	}
 	return c.JSON(retourbon)
 }
 
-func UpdateReturnNote(c *fiber.Ctx) error {
-	retourbon, err := getReturnNote(c)
+func UpdateRetourbon(c *fiber.Ctx) error {
+	retourbon, err := getRetourbon(c)
 	if err != nil {
 		return err
 	}
@@ -368,8 +368,8 @@ func UpdateReturnNote(c *fiber.Ctx) error {
 	return c.JSON(retourbon)
 }
 
-func DeleteReturnNote(c *fiber.Ctx) error {
-	retourbon, err := getReturnNote(c)
+func DeleteRetourbon(c *fiber.Ctx) error {
+	retourbon, err := getRetourbon(c)
 	if err != nil {
 		return err
 	}
@@ -377,7 +377,7 @@ func DeleteReturnNote(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-func getWashReport(c *fiber.Ctx) (models.Wasrapport, error) {
+func getWasrapport(c *fiber.Ctx) (models.Wasrapport, error) {
 	id, err := c.ParamsInt("id")
 	if err != nil {
 		return models.Wasrapport{}, fiber.NewError(fiber.StatusBadRequest, "Invalid wash report ID")
@@ -399,7 +399,7 @@ func GetWasrapporten(c *fiber.Ctx) error {
 	return c.JSON(wasrapporten)
 }
 
-func CreateWashReport(c *fiber.Ctx) error {
+func CreateWasrapport(c *fiber.Ctx) error {
 	projectID, err := c.ParamsInt("projectId")
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
@@ -435,16 +435,16 @@ func CreateWashReport(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(wasrapport)
 }
 
-func GetWashReport(c *fiber.Ctx) error {
-	wasrapport, err := getWashReport(c)
+func GetWasrapport(c *fiber.Ctx) error {
+	wasrapport, err := getWasrapport(c)
 	if err != nil {
 		return err
 	}
 	return c.JSON(wasrapport)
 }
 
-func UpdateWashReport(c *fiber.Ctx) error {
-	wasrapport, err := getWashReport(c)
+func UpdateWasrapport(c *fiber.Ctx) error {
+	wasrapport, err := getWasrapport(c)
 	if err != nil {
 		return err
 	}
@@ -478,8 +478,8 @@ func UpdateWashReport(c *fiber.Ctx) error {
 	return c.JSON(wasrapport)
 }
 
-func DeleteWashReport(c *fiber.Ctx) error {
-	wasrapport, err := getWashReport(c)
+func DeleteWasrapport(c *fiber.Ctx) error {
+	wasrapport, err := getWasrapport(c)
 	if err != nil {
 		return err
 	}
@@ -487,8 +487,8 @@ func DeleteWashReport(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-func FinishWashReport(c *fiber.Ctx) error {
-	wasrapport, err := getWashReport(c)
+func FinishWasrapport(c *fiber.Ctx) error {
+	wasrapport, err := getWasrapport(c)
 	if err != nil {
 		return err
 	}
@@ -710,7 +710,7 @@ func DeletePhoto(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-type WashReportWithGroups struct {
+type WasrapportWithGroups struct {
 	ID           uint                      `json:"id"`
 	ProjectID    uint                      `json:"project_id"`
 	Date         string                    `json:"date"`
@@ -723,8 +723,8 @@ type WashReportWithGroups struct {
 	RewashRows   []models.WasrapportCupRow `json:"rewash_rows"`
 }
 
-func GetWashReportWithGroups(c *fiber.Ctx) error {
-	wasrapport, err := getWashReport(c)
+func GetWasrapportWithGroups(c *fiber.Ctx) error {
+	wasrapport, err := getWasrapport(c)
 	if err != nil {
 		return err
 	}
@@ -739,7 +739,7 @@ func GetWashReportWithGroups(c *fiber.Ctx) error {
 			rewash = append(rewash, row)
 		}
 	}
-	return c.JSON(WashReportWithGroups{
+	return c.JSON(WasrapportWithGroups{
 		ID:           wasrapport.ID,
 		ProjectID:    wasrapport.ProjectID,
 		Date:         wasrapport.Date,
@@ -760,7 +760,7 @@ func GetWasrapportenWithGroups(c *fiber.Ctx) error {
 	}
 	var wasrapporten []models.Wasrapport
 	database.DB.Where("project_id = ?", projectID).Preload("CupRows").Find(&wasrapporten)
-	var result []WashReportWithGroups
+	var result []WasrapportWithGroups
 	for _, wr := range wasrapporten {
 		var clean, rejected, rewash []models.WasrapportCupRow
 		for _, row := range wr.CupRows {
@@ -773,7 +773,7 @@ func GetWasrapportenWithGroups(c *fiber.Ctx) error {
 				rewash = append(rewash, row)
 			}
 		}
-		result = append(result, WashReportWithGroups{
+		result = append(result, WasrapportWithGroups{
 			ID:           wr.ID,
 			ProjectID:    wr.ProjectID,
 			Date:         wr.Date,
