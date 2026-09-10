@@ -18,31 +18,31 @@ func Setup(app *fiber.App) {
 	api.Patch("/projects/:id/complete", handlers.CompleteProject)
 	api.Patch("/projects/:id/reopen", handlers.ReopenProject)
 
-	// Load notes (laadbonnen)
-	api.Get("/projects/:projectId/load-notes", handlers.GetLoadNotes)
+	// Laadbonnens (laadbonnen)
+	api.Get("/projects/:projectId/load-notes", handlers.GetLaadbonnen)
 	api.Post("/projects/:projectId/load-notes", handlers.CreateLoadNote)
 	api.Get("/load-notes/:id", handlers.GetLoadNote)
 	api.Put("/load-notes/:id", handlers.UpdateLoadNote)
 	api.Delete("/load-notes/:id", handlers.DeleteLoadNote)
 
-	// Return notes (retourbonnen)
-	api.Get("/projects/:projectId/return-notes", handlers.GetReturnNotes)
+	// Retourbonnen (retourbonnen)
+	api.Get("/projects/:projectId/return-notes", handlers.GetRetourbonnen)
 	api.Post("/projects/:projectId/return-notes", handlers.CreateReturnNote)
 	api.Get("/return-notes/:id", handlers.GetReturnNote)
 	api.Put("/return-notes/:id", handlers.UpdateReturnNote)
 	api.Delete("/return-notes/:id", handlers.DeleteReturnNote)
 
-	// Wash reports (wasrapporten)
-	api.Get("/projects/:projectId/wash-reports", handlers.GetWashReports)
+	// Wasrapporten (wasrapporten)
+	api.Get("/projects/:projectId/wash-reports", handlers.GetWasrapporten)
 	api.Post("/projects/:projectId/wash-reports", handlers.CreateWashReport)
 	api.Get("/wash-reports/:id", handlers.GetWashReport)
 	api.Put("/wash-reports/:id", handlers.UpdateWashReport)
 	api.Delete("/wash-reports/:id", handlers.DeleteWashReport)
 	api.Patch("/wash-reports/:id/finish", handlers.FinishWashReport)
 
-	// Wash reports with grouped rows
+	// Wasrapporten with grouped rows
 	api.Get("/wash-reports/:id/groups", handlers.GetWashReportWithGroups)
-	api.Get("/projects/:projectId/wash-reports/groups", handlers.GetWashReportsWithGroups)
+	api.Get("/projects/:projectId/wash-reports/groups", handlers.GetWasrapportenWithGroups)
 
 	// Cup types (categorieën)
 	api.Get("/cup-types", handlers.GetCupTypes)

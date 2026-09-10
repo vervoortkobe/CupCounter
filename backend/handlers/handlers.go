@@ -16,7 +16,7 @@ func getProject(c *fiber.Ctx) (models.Project, error) {
 		return models.Project{}, fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
 	}
 	var project models.Project
-	if err := database.DB.Preload("LoadNotes").Preload("ReturnNotes").Preload("WashReports").First(&project, id).Error; err != nil {
+	if err := database.DB.Preload("Laadbonnen.CupTypes").Preload("Retourbonnen.CupTypes").Preload("Wasrapporten.CupRows").First(&project, id).Error; err != nil {
 		return models.Project{}, fiber.NewError(fiber.StatusNotFound, "Project not found")
 	}
 	return project, nil
@@ -24,7 +24,12 @@ func getProject(c *fiber.Ctx) (models.Project, error) {
 
 func GetProjects(c *fiber.Ctx) error {
 	var projects []models.Project
-	database.DB.Preload("LoadNotes").Preload("ReturnNotes").Preload("WashReports").Find(&projects)
+	status := c.Query("status")
+	query := database.DB.Preload("Laadbonnen.CupTypes").Preload("Retourbonnen.CupTypes").Preload("Wasrapporten.CupRows")
+	if status != "" {
+		query = query.Where("status = ?", status)
+	}
+	query.Find(&projects)
 	return c.JSON(projects)
 }
 
@@ -38,7 +43,11 @@ func CreateProject(c *fiber.Ctx) error {
 	if input.Name == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "Project name is required")
 	}
-	project := models.Project{Name: input.Name, Status: "bezig"}
+	var existing models.Project
+	if err := database.DB.Where("name = ?", input.Name).First(&existing).Error; err == nil {
+		return fiber.NewError(fiber.StatusConflict, "Project name already exists")
+	}
+	project := models.Project{Name: input.Name, Status: "active"}
 	if err := database.DB.Create(&project).Error; err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "Failed to create project")
 	}
@@ -80,13 +89,13 @@ func DeleteProject(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var loadNotes, returnNotes, washReports, photos int64
+	var loadNotes, retourbonnen, washReports, photos int64
 	database.DB.Model(&models.Laadbon{}).Where("project_id = ?", project.ID).Count(&loadNotes)
-	database.DB.Model(&models.Retourbon{}).Where("project_id = ?", project.ID).Count(&returnNotes)
+	database.DB.Model(&models.Retourbon{}).Where("project_id = ?", project.ID).Count(&retourbonnen)
 	database.DB.Model(&models.Wasrapport{}).Where("project_id = ?", project.ID).Count(&washReports)
-	database.DB.Model(&models.Foto{}).Where("project_id = ?", project.ID).Count(&photos)
-	if loadNotes > 0 || returnNotes > 0 || washReports > 0 || photos > 0 {
-		return fiber.NewError(fiber.StatusConflict, "Project kan niet worden verwijderd zolang er nog bonnen, rapporten of foto's bestaan")
+	database.DB.Model(&models.Picture{}).Where("project_id = ?", project.ID).Count(&photos)
+	if loadNotes > 0 || retourbonnen > 0 || washReports > 0 || photos > 0 {
+		return fiber.NewError(fiber.StatusConflict, "Project kan niet worden verwijderd zolang er nog bonnen, rapporten of picture's bestaan")
 	}
 	database.DB.Delete(&project)
 	return c.SendStatus(fiber.StatusNoContent)
@@ -97,7 +106,7 @@ func CompleteProject(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	project.Status = "afgerond"
+	project.Status = "completed"
 	database.DB.Save(&project)
 	return c.JSON(project)
 }
@@ -107,7 +116,7 @@ func ReopenProject(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	project.Status = "bezig"
+	project.Status = "active"
 	database.DB.Save(&project)
 	return c.JSON(project)
 }
@@ -115,22 +124,22 @@ func ReopenProject(c *fiber.Ctx) error {
 func getLoadNote(c *fiber.Ctx) (models.Laadbon, error) {
 	id, err := c.ParamsInt("id")
 	if err != nil {
-		return models.Laadbon{}, fiber.NewError(fiber.StatusBadRequest, "Invalid load note ID")
+		return models.Laadbon{}, fiber.NewError(fiber.StatusBadRequest, "Invalid laadbonnen ID")
 	}
 	var laadbon models.Laadbon
-	if err := database.DB.Preload("Project").First(&laadbon, id).Error; err != nil {
-		return models.Laadbon{}, fiber.NewError(fiber.StatusNotFound, "Load note not found")
+	if err := database.DB.Preload("Project").Preload("CupTypes").First(&laadbon, id).Error; err != nil {
+		return models.Laadbon{}, fiber.NewError(fiber.StatusNotFound, "Laadbonnen not found")
 	}
 	return laadbon, nil
 }
 
-func GetLoadNotes(c *fiber.Ctx) error {
+func GetLaadbonnen(c *fiber.Ctx) error {
 	projectID, err := c.ParamsInt("projectId")
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
 	}
 	var laadbonnen []models.Laadbon
-	database.DB.Where("project_id = ?", projectID).Find(&laadbonnen)
+	database.DB.Where("project_id = ?", projectID).Preload("CupTypes").Find(&laadbonnen)
 	return c.JSON(laadbonnen)
 }
 
@@ -144,27 +153,39 @@ func CreateLoadNote(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "Project not found")
 	}
 	var input struct {
-		CupType    string `json:"cup_type"`
-		BoxCount   int    `json:"box_count"`
-		CupsPerBox int    `json:"cups_per_box"`
-		Company    string `json:"company"`
-		Date       string `json:"date"`
+		Date         string                  `json:"date"`
+		PreparedBy   string                  `json:"prepared_by"`
+		TotalPallets int                     `json:"total_pallets"`
+		TotalBoxes   int                     `json:"total_boxes"`
+		TransportBy  string                  `json:"transport_by"`
+		CupTypes     []models.LaadbonCupType `json:"cup_types"`
 	}
 	if err := c.BodyParser(&input); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid input")
 	}
+	if input.Date == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "Date is required")
+	}
+	if len(input.CupTypes) == 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "At least one cup type is required")
+	}
 	laadbon := models.Laadbon{
-		ProjectID:  uint(projectID),
-		CupType:    input.CupType,
-		BoxCount:   input.BoxCount,
-		CupsPerBox: input.CupsPerBox,
-		Company:    input.Company,
-		Date:       input.Date,
-		Status:     "concept",
+		ProjectID:    uint(projectID),
+		Date:         input.Date,
+		PreparedBy:   input.PreparedBy,
+		TotalPallets: input.TotalPallets,
+		TotalBoxes:   input.TotalBoxes,
+		TransportBy:  input.TransportBy,
+		Status:       "concept",
 	}
 	if err := database.DB.Create(&laadbon).Error; err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "Failed to create load note")
+		return fiber.NewError(fiber.StatusInternalServerError, "Failed to create laadbonnen")
 	}
+	for i := range input.CupTypes {
+		input.CupTypes[i].LaadbonID = laadbon.ID
+	}
+	database.DB.Create(&input.CupTypes)
+	database.DB.Preload("CupTypes").First(&laadbon, laadbon.ID)
 	return c.Status(fiber.StatusCreated).JSON(laadbon)
 }
 
@@ -182,31 +203,46 @@ func UpdateLoadNote(c *fiber.Ctx) error {
 		return err
 	}
 	var input struct {
-		CupType    string `json:"cup_type"`
-		BoxCount   int    `json:"box_count"`
-		CupsPerBox int    `json:"cups_per_box"`
-		Company    string `json:"company"`
-		Date       string `json:"date"`
+		Date         string                  `json:"date"`
+		PreparedBy   string                  `json:"prepared_by"`
+		TotalPallets int                     `json:"total_pallets"`
+		TotalBoxes   int                     `json:"total_boxes"`
+		TransportBy  string                  `json:"transport_by"`
+		Status       string                  `json:"status"`
+		CupTypes     []models.LaadbonCupType `json:"cup_types"`
 	}
 	if err := c.BodyParser(&input); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid input")
 	}
-	if input.CupType != "" {
-		laadbon.CupType = input.CupType
-	}
-	if input.BoxCount > 0 {
-		laadbon.BoxCount = input.BoxCount
-	}
-	if input.CupsPerBox > 0 {
-		laadbon.CupsPerBox = input.CupsPerBox
-	}
-	if input.Company != "" {
-		laadbon.Company = input.Company
-	}
 	if input.Date != "" {
 		laadbon.Date = input.Date
 	}
+	if input.PreparedBy != "" {
+		laadbon.PreparedBy = input.PreparedBy
+	}
+	if input.TotalPallets >= 0 {
+		laadbon.TotalPallets = input.TotalPallets
+	}
+	if input.TotalBoxes >= 0 {
+		laadbon.TotalBoxes = input.TotalBoxes
+	}
+	if input.TransportBy != "" {
+		laadbon.TransportBy = input.TransportBy
+	}
+	if input.Status != "" {
+		laadbon.Status = input.Status
+	}
+	if input.CupTypes != nil {
+		database.DB.Where("laadbon_id = ?", laadbon.ID).Delete(&models.LaadbonCupType{})
+		for i := range input.CupTypes {
+			input.CupTypes[i].LaadbonID = laadbon.ID
+		}
+		if len(input.CupTypes) > 0 {
+			database.DB.Create(&input.CupTypes)
+		}
+	}
 	database.DB.Save(&laadbon)
+	database.DB.Preload("CupTypes").First(&laadbon, laadbon.ID)
 	return c.JSON(laadbon)
 }
 
@@ -231,7 +267,7 @@ func getReturnNote(c *fiber.Ctx) (models.Retourbon, error) {
 	return retourbon, nil
 }
 
-func GetReturnNotes(c *fiber.Ctx) error {
+func GetRetourbonnen(c *fiber.Ctx) error {
 	projectID, err := c.ParamsInt("projectId")
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
@@ -254,7 +290,7 @@ func CreateReturnNote(c *fiber.Ctx) error {
 		Date         string                    `json:"date"`
 		CountedBy    string                    `json:"counted_by"`
 		TotalPallets int                       `json:"total_pallets"`
-		TotalCups    int                       `json:"total_cups"`
+		TotalBoxes   int                       `json:"total_boxes"`
 		CupTypes     []models.RetourbonCupType `json:"cup_types"`
 	}
 	if err := c.BodyParser(&input); err != nil {
@@ -265,7 +301,7 @@ func CreateReturnNote(c *fiber.Ctx) error {
 		Date:         input.Date,
 		CountedBy:    input.CountedBy,
 		TotalPallets: input.TotalPallets,
-		TotalCups:    input.TotalCups,
+		TotalBoxes:   input.TotalBoxes,
 		Status:       "concept",
 	}
 	if err := database.DB.Create(&retourbon).Error; err != nil {
@@ -298,7 +334,7 @@ func UpdateReturnNote(c *fiber.Ctx) error {
 		Date         string                    `json:"date"`
 		CountedBy    string                    `json:"counted_by"`
 		TotalPallets int                       `json:"total_pallets"`
-		TotalCups    int                       `json:"total_cups"`
+		TotalBoxes   int                       `json:"total_boxes"`
 		Status       string                    `json:"status"`
 		CupTypes     []models.RetourbonCupType `json:"cup_types"`
 	}
@@ -311,11 +347,11 @@ func UpdateReturnNote(c *fiber.Ctx) error {
 	if input.CountedBy != "" {
 		retourbon.CountedBy = input.CountedBy
 	}
-	if input.TotalPallets > 0 {
+	if input.TotalPallets >= 0 {
 		retourbon.TotalPallets = input.TotalPallets
 	}
-	if input.TotalCups > 0 {
-		retourbon.TotalCups = input.TotalCups
+	if input.TotalBoxes >= 0 {
+		retourbon.TotalBoxes = input.TotalBoxes
 	}
 	if input.Status != "" {
 		retourbon.Status = input.Status
@@ -353,7 +389,7 @@ func getWashReport(c *fiber.Ctx) (models.Wasrapport, error) {
 	return wasrapport, nil
 }
 
-func GetWashReports(c *fiber.Ctx) error {
+func GetWasrapporten(c *fiber.Ctx) error {
 	projectID, err := c.ParamsInt("projectId")
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
@@ -550,15 +586,15 @@ func DeleteCupType(c *fiber.Ctx) error {
 	var count int64
 	database.DB.Model(&models.Laadbon{}).Where("cup_type = ?", cupType.Name).Count(&count)
 	if count > 0 {
-		return fiber.NewError(fiber.StatusConflict, "This cup type is used in load notes and cannot be deleted")
+		return fiber.NewError(fiber.StatusConflict, "This cup type is used in laadbonnens and cannot be deleted")
 	}
 	database.DB.Model(&models.RetourbonCupType{}).Where("name = ?", cupType.Name).Count(&count)
 	if count > 0 {
-		return fiber.NewError(fiber.StatusConflict, "This cup type is used in return notes and cannot be deleted")
+		return fiber.NewError(fiber.StatusConflict, "This cup type is used in retourbonnen and cannot be deleted")
 	}
 	database.DB.Model(&models.WasrapportCupRow{}).Where("cup_type = ?", cupType.Name).Count(&count)
 	if count > 0 {
-		return fiber.NewError(fiber.StatusConflict, "This cup type is used in wash reports and cannot be deleted")
+		return fiber.NewError(fiber.StatusConflict, "This cup type is used in wasrapporten and cannot be deleted")
 	}
 	database.DB.Delete(&cupType)
 	return c.SendStatus(fiber.StatusNoContent)
@@ -590,7 +626,7 @@ func UploadPhoto(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "Failed to read file")
 	}
-	foto := models.Foto{
+	picture := models.Picture{
 		ProjectID:    uint(projectID),
 		EntityType:   entityType,
 		EntityID:     uint(entityID),
@@ -598,17 +634,17 @@ func UploadPhoto(c *fiber.Ctx) error {
 		Data:         data,
 		ContentType:  file.Header.Get("Content-Type"),
 	}
-	if err := database.DB.Create(&foto).Error; err != nil {
+	if err := database.DB.Create(&picture).Error; err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "Failed to save photo")
 	}
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"id":            foto.ID,
-		"project_id":    foto.ProjectID,
-		"entity_type":   foto.EntityType,
-		"entity_id":     foto.EntityID,
-		"pallet_number": foto.PalletNumber,
-		"content_type":  foto.ContentType,
-		"created_at":    foto.CreatedAt,
+		"id":            picture.ID,
+		"project_id":    picture.ProjectID,
+		"entity_type":   picture.EntityType,
+		"entity_id":     picture.EntityID,
+		"pallet_number": picture.PalletNumber,
+		"content_type":  picture.ContentType,
+		"created_at":    picture.CreatedAt,
 	})
 }
 
@@ -617,7 +653,7 @@ func GetPhotos(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
 	}
-	var fotos []models.Foto
+	var pictures []models.Picture
 	query := database.DB.Where("project_id = ?", projectID)
 	if et := c.Query("entity_type"); et != "" {
 		query = query.Where("entity_type = ?", et)
@@ -625,9 +661,9 @@ func GetPhotos(c *fiber.Ctx) error {
 	if ei := c.Query("entity_id"); ei != "" {
 		query = query.Where("entity_id = ?", ei)
 	}
-	query.Find(&fotos)
+	query.Find(&pictures)
 	var result []fiber.Map
-	for _, f := range fotos {
+	for _, f := range pictures {
 		result = append(result, fiber.Map{
 			"id":            f.ID,
 			"project_id":    f.ProjectID,
@@ -650,12 +686,12 @@ func GetPhoto(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid photo ID")
 	}
-	var foto models.Foto
-	if err := database.DB.Where("id = ? AND project_id = ?", photoID, projectID).First(&foto).Error; err != nil {
+	var picture models.Picture
+	if err := database.DB.Where("id = ? AND project_id = ?", photoID, projectID).First(&picture).Error; err != nil {
 		return fiber.NewError(fiber.StatusNotFound, "Photo not found")
 	}
-	c.Set("Content-Type", foto.ContentType)
-	return c.Send(foto.Data)
+	c.Set("Content-Type", picture.ContentType)
+	return c.Send(picture.Data)
 }
 
 func DeletePhoto(c *fiber.Ctx) error {
@@ -667,7 +703,7 @@ func DeletePhoto(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid photo ID")
 	}
-	result := database.DB.Where("id = ? AND project_id = ?", photoID, projectID).Delete(&models.Foto{})
+	result := database.DB.Where("id = ? AND project_id = ?", photoID, projectID).Delete(&models.Picture{})
 	if result.RowsAffected == 0 {
 		return fiber.NewError(fiber.StatusNotFound, "Photo not found")
 	}
@@ -675,16 +711,16 @@ func DeletePhoto(c *fiber.Ctx) error {
 }
 
 type WashReportWithGroups struct {
-	ID             uint                      `json:"id"`
-	ProjectID      uint                      `json:"project_id"`
-	Date           string                    `json:"date"`
-	CountedBy      string                    `json:"counted_by"`
-	Status         string                    `json:"status"`
-	CreatedAt      time.Time                 `json:"created_at"`
-	UpdatedAt      time.Time                 `json:"updated_at"`
-	CleanRows      []models.WasrapportCupRow `json:"clean_rows"`
-	BrokenRows     []models.WasrapportCupRow `json:"broken_rows"`
-	HandWashedRows []models.WasrapportCupRow `json:"hand_washed_rows"`
+	ID           uint                      `json:"id"`
+	ProjectID    uint                      `json:"project_id"`
+	Date         string                    `json:"date"`
+	CountedBy    string                    `json:"counted_by"`
+	Status       string                    `json:"status"`
+	CreatedAt    time.Time                 `json:"created_at"`
+	UpdatedAt    time.Time                 `json:"updated_at"`
+	CleanRows    []models.WasrapportCupRow `json:"clean_rows"`
+	RejectedRows []models.WasrapportCupRow `json:"rejected_rows"`
+	RewashRows   []models.WasrapportCupRow `json:"rewash_rows"`
 }
 
 func GetWashReportWithGroups(c *fiber.Ctx) error {
@@ -692,32 +728,32 @@ func GetWashReportWithGroups(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var clean, broken, handWashed []models.WasrapportCupRow
+	var clean, rejected, rewash []models.WasrapportCupRow
 	for _, row := range wasrapport.CupRows {
 		switch row.Category {
-		case "proper":
+		case "clean":
 			clean = append(clean, row)
-		case "afkeur":
-			broken = append(broken, row)
-		case "handwas":
-			handWashed = append(handWashed, row)
+		case "rejected":
+			rejected = append(rejected, row)
+		case "rewash":
+			rewash = append(rewash, row)
 		}
 	}
 	return c.JSON(WashReportWithGroups{
-		ID:             wasrapport.ID,
-		ProjectID:      wasrapport.ProjectID,
-		Date:           wasrapport.Date,
-		CountedBy:      wasrapport.CountedBy,
-		Status:         wasrapport.Status,
-		CreatedAt:      wasrapport.CreatedAt,
-		UpdatedAt:      wasrapport.UpdatedAt,
-		CleanRows:      clean,
-		BrokenRows:     broken,
-		HandWashedRows: handWashed,
+		ID:           wasrapport.ID,
+		ProjectID:    wasrapport.ProjectID,
+		Date:         wasrapport.Date,
+		CountedBy:    wasrapport.CountedBy,
+		Status:       wasrapport.Status,
+		CreatedAt:    wasrapport.CreatedAt,
+		UpdatedAt:    wasrapport.UpdatedAt,
+		CleanRows:    clean,
+		RejectedRows: rejected,
+		RewashRows:   rewash,
 	})
 }
 
-func GetWashReportsWithGroups(c *fiber.Ctx) error {
+func GetWasrapportenWithGroups(c *fiber.Ctx) error {
 	projectID, err := c.ParamsInt("projectId")
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid project ID")
@@ -726,28 +762,28 @@ func GetWashReportsWithGroups(c *fiber.Ctx) error {
 	database.DB.Where("project_id = ?", projectID).Preload("CupRows").Find(&wasrapporten)
 	var result []WashReportWithGroups
 	for _, wr := range wasrapporten {
-		var clean, broken, handWashed []models.WasrapportCupRow
+		var clean, rejected, rewash []models.WasrapportCupRow
 		for _, row := range wr.CupRows {
 			switch row.Category {
-			case "proper":
+			case "clean":
 				clean = append(clean, row)
-			case "afkeur":
-				broken = append(broken, row)
-			case "handwas":
-				handWashed = append(handWashed, row)
+			case "rejected":
+				rejected = append(rejected, row)
+			case "rewash":
+				rewash = append(rewash, row)
 			}
 		}
 		result = append(result, WashReportWithGroups{
-			ID:             wr.ID,
-			ProjectID:      wr.ProjectID,
-			Date:           wr.Date,
-			CountedBy:      wr.CountedBy,
-			Status:         wr.Status,
-			CreatedAt:      wr.CreatedAt,
-			UpdatedAt:      wr.UpdatedAt,
-			CleanRows:      clean,
-			BrokenRows:     broken,
-			HandWashedRows: handWashed,
+			ID:           wr.ID,
+			ProjectID:    wr.ProjectID,
+			Date:         wr.Date,
+			CountedBy:    wr.CountedBy,
+			Status:       wr.Status,
+			CreatedAt:    wr.CreatedAt,
+			UpdatedAt:    wr.UpdatedAt,
+			CleanRows:    clean,
+			RejectedRows: rejected,
+			RewashRows:   rewash,
 		})
 	}
 	return c.JSON(result)
@@ -779,19 +815,19 @@ func UploadCupTypePhoto(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "Failed to read file")
 	}
-	foto := models.Foto{
+	picture := models.Picture{
 		ProjectID:   0,
 		EntityType:  "cup_" + field,
 		EntityID:    cupType.ID,
 		Data:        data,
 		ContentType: file.Header.Get("Content-Type"),
 	}
-	database.DB.Create(&foto)
+	database.DB.Create(&picture)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"id":           foto.ID,
-		"entity_type":  foto.EntityType,
-		"entity_id":    foto.EntityID,
-		"content_type": foto.ContentType,
+		"id":           picture.ID,
+		"entity_type":  picture.EntityType,
+		"entity_id":    picture.EntityID,
+		"content_type": picture.ContentType,
 	})
 }
 
@@ -804,10 +840,10 @@ func GetCupTypePhotos(c *fiber.Ctx) error {
 	if field != "cup" && field != "box" {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid field. Use 'cup' or 'box'")
 	}
-	var foto models.Foto
-	if err := database.DB.Where("entity_type = ? AND entity_id = ?", "cup_"+field, id).First(&foto).Error; err != nil {
+	var picture models.Picture
+	if err := database.DB.Where("entity_type = ? AND entity_id = ?", "cup_"+field, id).First(&picture).Error; err != nil {
 		return fiber.NewError(fiber.StatusNotFound, "Photo not found")
 	}
-	c.Set("Content-Type", foto.ContentType)
-	return c.Send(foto.Data)
+	c.Set("Content-Type", picture.ContentType)
+	return c.Send(picture.Data)
 }

@@ -27,11 +27,12 @@ func Migrate() error {
 	return DB.AutoMigrate(
 		&models.Project{},
 		&models.Laadbon{},
+		&models.LaadbonCupType{},
 		&models.Retourbon{},
 		&models.RetourbonCupType{},
 		&models.Wasrapport{},
 		&models.WasrapportCupRow{},
 		&models.CupType{},
-		&models.Foto{},
+		&models.Picture{},
 	)
 }
