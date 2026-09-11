@@ -1,5 +1,5 @@
 export interface Project {
-  id: number;
+  id: string;
   name: string;
   status: "active" | "completed";
   created_at: string;
@@ -11,8 +11,8 @@ export interface Project {
 }
 
 export interface Laadbon {
-  id: number;
-  project_id: number;
+  id: string;
+  project_id: string;
   project?: Project;
   date: string;
   prepared_by: string;
@@ -27,16 +27,16 @@ export interface Laadbon {
 }
 
 export interface LaadbonCupType {
-  id: number;
-  laadbon_id: number;
+  id: string;
+  laadbon_id: string;
   cup_type: string;
   box_count: number;
   cups_per_box: number;
 }
 
 export interface Retourbon {
-  id: number;
-  project_id: number;
+  id: string;
+  project_id: string;
   project?: Project;
   date: string;
   counted_by: string;
@@ -49,16 +49,16 @@ export interface Retourbon {
 }
 
 export interface RetourbonCupType {
-  id: number;
-  retourbon_id: number;
+  id: string;
+  retourbon_id: string;
   name: string;
   count: number;
   empty_boxes: number;
 }
 
 export interface Wasrapport {
-  id: number;
-  project_id: number;
+  id: string;
+  project_id: string;
   project?: Project;
   date: string;
   counted_by: string;
@@ -69,8 +69,8 @@ export interface Wasrapport {
 }
 
 export interface WasrapportCupRow {
-  id: number;
-  wasrapport_id: number;
+  id: string;
+  wasrapport_id: string;
   category: "clean" | "rejected" | "rewash";
   cup_type: string;
   cups_per_box: number;
@@ -80,8 +80,8 @@ export interface WasrapportCupRow {
 }
 
 export interface WasrapportWithGroups {
-  id: number;
-  project_id: number;
+  id: string;
+  project_id: string;
   date: string;
   counted_by: string;
   status: string;
@@ -93,7 +93,7 @@ export interface WasrapportWithGroups {
 }
 
 export interface CupType {
-  id: number;
+  id: string;
   name: string;
   cups_per_box: number;
   cups_per_stack: number;
@@ -103,10 +103,10 @@ export interface CupType {
 }
 
 export interface Photo {
-  id: number;
-  project_id: number;
+  id: string;
+  project_id: string;
   entity_type: string;
-  entity_id: number;
+  entity_id: string;
   pallet_number?: number;
   content_type: string;
   created_at: string;

@@ -1,21 +1,21 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   Plus,
   Trash2,
   Edit,
   Archive,
+  ClipboardList,
   Loader2,
-  AlertCircle,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -31,30 +31,26 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/lib/use-toast";
 import { api } from "@/lib/api";
-import type {
-  Project,
-  CreateProjectInput,
-  UpdateProjectInput,
-} from "@/lib/types";
+import type { Project } from "@/lib/types";
+import { NavBar } from "@/components/ui/navbar";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 
-export default function ProjectsPage() {
-  const router = useRouter();
+function ProjectsContent() {
   const searchParams = useSearchParams();
   const status = searchParams.get("status") || "active";
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [isEditing, setIsEditing] = useState<number | null>(null);
+  const [isEditing, setIsEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [newProjectName, setNewProjectName] = useState("");
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchProjects();
@@ -79,10 +75,12 @@ export default function ProjectsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProjectName.trim()) return;
+    setSaving(true);
     try {
       await api.projects.create({ name: newProjectName.trim() });
       toast({ title: "Succes", description: "Project aangemaakt" });
       setNewProjectName("");
+      setIsCreating(false);
       fetchProjects();
     } catch (error) {
       toast({
@@ -91,10 +89,12 @@ export default function ProjectsPage() {
           error instanceof Error ? error.message : "Kon project niet aanmaken",
         variant: "destructive",
       });
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleUpdate = async (id: number) => {
+  const handleUpdate = async (id: string) => {
     if (!editName.trim()) return;
     try {
       await api.projects.update(id, { name: editName.trim() });
@@ -111,7 +111,7 @@ export default function ProjectsPage() {
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: string) => {
     setDeletingId(id);
     try {
       await api.projects.delete(id);
@@ -131,7 +131,7 @@ export default function ProjectsPage() {
     }
   };
 
-  const handleComplete = async (id: number) => {
+  const handleComplete = async (id: string) => {
     try {
       await api.projects.complete(id);
       toast({ title: "Succes", description: "Project afgerond" });
@@ -146,7 +146,7 @@ export default function ProjectsPage() {
     }
   };
 
-  const handleReopen = async (id: number) => {
+  const handleReopen = async (id: string) => {
     try {
       await api.projects.reopen(id);
       toast({ title: "Succes", description: "Project heropend" });
@@ -162,61 +162,31 @@ export default function ProjectsPage() {
   };
 
   const canDelete = (project: Project) => {
-    const hasLaadbons = project.load_notes && project.load_notes.length > 0;
-    const hasRetourbons =
+    const hasLoadNotes = project.load_notes && project.load_notes.length > 0;
+    const hasReturnNotes =
       project.return_notes && project.return_notes.length > 0;
-    const hasWasrapports =
+    const hasWashReports =
       project.wash_reports && project.wash_reports.length > 0;
     const hasPhotos = project.photos && project.photos.length > 0;
-    return !hasLaadbons && !hasRetourbons && !hasWasrapports && !hasPhotos;
+    return !hasLoadNotes && !hasReturnNotes && !hasWashReports && !hasPhotos;
   };
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card px-4 py-4 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <h1 className="text-2xl font-bold">CupCounter</h1>
-          <nav className="flex items-center gap-2">
-            <Link
-              href="/?status=active"
-              className={cn(
-                "px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                status === "active"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent",
-              )}
-            >
-              Projecten
-            </Link>
-            <Link
-              href="/?status=completed"
-              className={cn(
-                "px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                status === "completed"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent",
-              )}
-            >
-              Historiek
-            </Link>
-            <Link
-              href="/cup-types"
-              className="px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:bg-accent transition-colors"
-            >
-              Bekertypes
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <NavBar active={status === "completed" ? "completed" : "active"} />
 
-      <main className="flex-1 p-4 max-w-7xl mx-auto w-full">
-        <div className="flex items-center justify-between mb-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-28 pt-4 md:pb-10 md:pt-24">
+        <div className="mb-6 flex min-h-[40px] items-center justify-between">
           <h2 className="text-xl font-semibold">
             {status === "active" ? "Actieve projecten" : "Afgeronde projecten"}
           </h2>
-          {status === "active" && (
+          {status === "active" ? (
             <Button onClick={() => setIsCreating(true)}>
-              <Plus className="h-4 w-4 mr-2" /> Nieuw project
+              <Plus className="mr-2 h-4 w-4" /> Nieuw project
+            </Button>
+          ) : (
+            <Button className="invisible" aria-hidden="true" tabIndex={-1}>
+              <Plus className="mr-2 h-4 w-4" /> Nieuw project
             </Button>
           )}
         </div>
@@ -227,12 +197,21 @@ export default function ProjectsPage() {
           </div>
         ) : projects.length === 0 ? (
           <Card>
-            <CardContent className="py-12 text-center">
-              <Archive className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <p className="text-muted-foreground">
+            <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+              {status === "active" ? (
+                <ClipboardList className="mb-2 h-12 w-12 text-primary" />
+              ) : (
+                <Archive className="mb-2 h-12 w-12 text-primary" />
+              )}
+              <p className="text-base font-semibold text-foreground">
                 {status === "active"
-                  ? "Geen actieve projecten. Maak een nieuw project aan."
-                  : "Geen afgeronde projecten."}
+                  ? "Geen actieve projecten"
+                  : "Nog geen afgeronde projecten"}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {status === "active"
+                  ? "Maak een nieuw project aan om te beginnen."
+                  : "Rond een actief project af om het hier terug te vinden."}
               </p>
             </CardContent>
           </Card>
@@ -288,9 +267,9 @@ export default function ProjectsPage() {
                       <TableCell className="hidden md:table-cell">
                         <span
                           className={cn(
-                            "inline-flex items-center px-2 py-1 rounded-full text-xs font-medium",
+                            "inline-flex items-center rounded-full px-2 py-1 text-xs font-medium",
                             project.status === "active" &&
-                              "bg-green-100 text-green-800",
+                              "bg-primary/15 text-primary",
                             project.status === "completed" &&
                               "bg-gray-100 text-gray-800",
                           )}
@@ -314,17 +293,12 @@ export default function ProjectsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <Link
-                            href={`/projects/${project.id}`}
-                            className="text-primary hover:underline text-sm"
-                          >
-                            Openen
-                          </Link>
                           {status === "active" && (
                             <>
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                aria-label={`Hernoem ${project.name}`}
                                 onClick={() => {
                                   setIsEditing(project.id);
                                   setEditName(project.name);
@@ -337,6 +311,7 @@ export default function ProjectsPage() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  aria-label={`Verwijder ${project.name}`}
                                   onClick={() => handleDelete(project.id)}
                                   disabled={deletingId === project.id}
                                 >
@@ -350,6 +325,7 @@ export default function ProjectsPage() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  aria-label={`Rond ${project.name} af`}
                                   onClick={() => handleComplete(project.id)}
                                   disabled={deletingId === project.id}
                                 >
@@ -362,6 +338,7 @@ export default function ProjectsPage() {
                             <Button
                               variant="ghost"
                               size="icon"
+                              aria-label={`Heropen ${project.name}`}
                               onClick={() => handleReopen(project.id)}
                               disabled={deletingId === project.id}
                             >
@@ -386,36 +363,31 @@ export default function ProjectsPage() {
                 Voer de naam in voor het nieuwe project
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleCreate}>
-              <DialogContent className="py-4">
-                <div className="grid gap-4 py-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="name">Projectnaam</Label>
-                    <Input
-                      id="name"
-                      value={newProjectName}
-                      onChange={(e) => setNewProjectName(e.target.value)}
-                      placeholder="Bijv. Project Alpha"
-                      autoFocus
-                    />
-                  </div>
-                </div>
-              </DialogContent>
+            <form onSubmit={handleCreate} className="grid gap-6 py-2">
+              <div className="grid gap-2">
+                <Label htmlFor="name">Projectnaam</Label>
+                <Input
+                  id="name"
+                  value={newProjectName}
+                  onChange={(e) => setNewProjectName(e.target.value)}
+                  placeholder="Pukkelpop 2026"
+                  autoFocus
+                />
+              </div>
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="cancel"
                   onClick={() => setIsCreating(false)}
                 >
                   Annuleren
                 </Button>
-                <Button type="submit" disabled={!newProjectName.trim()}>
-                  {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  ) : (
-                    " "
-                  )}{" "}
-                  {isCreating ? "Aanmaken..." : "Aanmaken"}
+                <Button
+                  type="submit"
+                  disabled={!newProjectName.trim() || saving}
+                >
+                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Aanmaken
                 </Button>
               </DialogFooter>
             </form>
@@ -423,5 +395,19 @@ export default function ProjectsPage() {
         </Dialog>
       </main>
     </div>
+  );
+}
+
+export default function ProjectsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      }
+    >
+      <ProjectsContent />
+    </Suspense>
   );
 }

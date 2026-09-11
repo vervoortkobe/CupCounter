@@ -17,6 +17,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "CupCounter",
   description: "Beker management applicatie",
+  icons: {
+    icon: [{ url: "/images/favicon.ico", type: "image/x-icon" }],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

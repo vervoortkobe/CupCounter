@@ -1,33 +1,33 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import Link from "next/link"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Select, SelectTrigger, SelectContent, SelectValue, SelectItem } from "@/components/ui/select"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { toast } from "@/lib/use-toast"
-import { api, type CupType } from "@/lib/api"
-import { useRouter } from "next/navigation"
-import { format } from "date-fns"
+import { api } from "@/lib/api"
+import type { CupType } from "@/lib/types"
 import { NavBar } from "@/components/ui/navbar"
-import { X, Check, Loader2, Plus, Trash2, Edit, Pencil, Circle } from "lucide-react"
+import { Loader2, Plus, Trash2, Pencil, CupSoda } from "lucide-react"
 
 export default function CupTypesPage() {
-  const router = useRouter()
   const [cupTypes, setCupTypes] = useState<CupType[]>([])
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
-  const [isEditing, setIsEditing] = useState<number | null>(null)
+  const [isEditing, setIsEditing] = useState<string | null>(null)
   const [newName, setNewName] = useState("")
+  const [newCupsPerBox, setNewCupsPerBox] = useState(0)
+  const [newCupsPerStack, setNewCupsPerStack] = useState(0)
+  const [newStacksPerBox, setNewStacksPerBox] = useState(0)
   const [editName, setEditName] = useState("")
   const [editCupsPerBox, setEditCupsPerBox] = useState(0)
   const [editCupsPerStack, setEditCupsPerStack] = useState(0)
   const [editStacksPerBox, setEditStacksPerBox] = useState(0)
-  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   useEffect(() => {
     fetchCupTypes()
@@ -45,45 +45,53 @@ export default function CupTypesPage() {
     }
   }
 
-  const handleCreate = async () => {
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
     if (!newName.trim()) return
+    setSaving(true)
     try {
       await api.cupTypes.create({
         name: newName.trim(),
-        cups_per_box: editCupsPerBox || 0,
-        cups_per_stack: editCupsPerStack || 0,
-        stacks_per_box: editStacksPerBox || 0,
+        cups_per_box: newCupsPerBox || 0,
+        cups_per_stack: newCupsPerStack || 0,
+        stacks_per_box: newStacksPerBox || 0,
       })
       toast({ title: "Succes", description: "Bekertype aangemaakt" })
       setNewName("")
-      setEditCupsPerBox(0)
-      setEditCupsPerStack(0)
-      setEditStacksPerBox(0)
+      setNewCupsPerBox(0)
+      setNewCupsPerStack(0)
+      setNewStacksPerBox(0)
       setIsCreating(false)
       fetchCupTypes()
     } catch (error) {
       toast({ title: "Fout", description: error instanceof Error ? error.message : "Kon bekertype niet aanmaken", variant: "destructive" })
+    } finally {
+      setSaving(false)
     }
   }
 
-  const handleUpdate = async (id: number) => {
-    if (!editName.trim() && editCupsPerBox === 0 && editCupsPerStack === 0 && editStacksPerBox === 0) return
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (isEditing === null) return
+    setSaving(true)
     try {
-      await api.cupTypes.update(id, {
-        name: editName.trim(),
-        cups_per_box: editCupsPerBox > 0 ? editCupsPerBox : undefined,
-        cups_per_stack: editCupsPerStack > 0 ? editCupsPerStack : undefined,
-        stacks_per_box: editStacksPerBox > 0 ? editStacksPerBox : undefined,
+      await api.cupTypes.update(isEditing, {
+        name: editName.trim() || undefined,
+        cups_per_box: editCupsPerBox,
+        cups_per_stack: editCupsPerStack,
+        stacks_per_box: editStacksPerBox,
       })
       toast({ title: "Succes", description: "Bekertype bijgewerkt" })
       setIsEditing(null)
       fetchCupTypes()
     } catch (error) {
       toast({ title: "Fout", description: error instanceof Error ? error.message : "Kon bekertype niet bijwerken", variant: "destructive" })
+    } finally {
+      setSaving(false)
     }
   }
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: string) => {
     setDeletingId(id)
     try {
       await api.cupTypes.delete(id)
@@ -96,19 +104,15 @@ export default function CupTypesPage() {
     }
   }
 
-  const canDelete = (cupType: CupType) => {
-    return !cupTypes.some(ct => ct.id !== cupType.id && ct.name === cupType.name)
-  }
-
   return (
     <div className="min-h-screen bg-background">
-      <NavBar />
+      <NavBar active="cup-types" />
 
-      <main className="flex-1 p-4 max-w-7xl mx-auto w-full">
-        <div className="flex items-center justify-between mb-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-28 pt-4 md:pb-10 md:pt-24">
+        <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-semibold">Bekertypes beheren</h2>
           <Button onClick={() => setIsCreating(true)}>
-            <Plus className="h-4 w-4 mr-2" /> Nieuw bekertype
+            <Plus className="mr-2 h-4 w-4" /> Nieuw bekertype
           </Button>
         </div>
 
@@ -116,6 +120,18 @@ export default function CupTypesPage() {
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
+        ) : cupTypes.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+              <CupSoda className="mb-2 h-12 w-12 text-primary" />
+              <p className="text-base font-semibold text-foreground">
+                Geen bekertypes
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Maak een nieuw bekertype aan om te beginnen.
+              </p>
+            </CardContent>
+          </Card>
         ) : (
           <Card>
             <CardContent className="p-0">
@@ -123,41 +139,51 @@ export default function CupTypesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Naam</TableHead>
-                    <TableHead>Aantal bekers per box</TableHead>
-                    <TableHead>Aantal bekers per stapel</TableHead>
-                    <TableHead>Aantal stapels per box</TableHead>
-                    <TableHead className="text-right">Acties</TableHead>
+                    <TableHead className="hidden sm:table-cell">Bekers per box</TableHead>
+                    <TableHead className="hidden md:table-cell">Bekers per stapel</TableHead>
+                    <TableHead className="hidden md:table-cell">Stapels per box</TableHead>
+                    <TableHead>Acties</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {cupTypes.map((cupType) => (
                     <TableRow key={cupType.id}>
-                      <TableCell>{cupType.name}</TableCell>
-                      <TableCell>{cupType.cups_per_box}</TableCell>
-                      <TableCell>{cupType.cups_per_stack}</TableCell>
-                      <TableCell>{cupType.stacks_per_box}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center gap-1">
-                          <Button variant="ghost" size="icon" onClick={() => {
-                            setIsEditing(cupType.id)
-                            setEditName(cupType.name)
-                            setEditCupsPerBox(cupType.cups_per_box)
-                            setEditCupsPerStack(cupType.cups_per_stack)
-                            setEditStacksPerBox(cupType.stacks_per_box)
-                          }}>
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          {canDelete(cupType) ? (
-                            <Button variant="ghost" size="icon" onClick={() => handleDelete(cupType.id)}>
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          ) : (
-                            <Button variant="ghost" size="icon" disabled>
-                              <X className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
+                      <TableCell className="font-medium">
+                        {cupType.name}
+                        <span className="block text-xs font-normal text-muted-foreground sm:hidden">
+                          {cupType.cups_per_box} per box
+                        </span>
                       </TableCell>
+                      <TableCell className="hidden sm:table-cell">{cupType.cups_per_box}</TableCell>
+                      <TableCell className="hidden md:table-cell">{cupType.cups_per_stack}</TableCell>
+                      <TableCell className="hidden md:table-cell">{cupType.stacks_per_box}</TableCell>
+<TableCell>
+                          <div className="flex items-center justify-center gap-1">
+                           <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/15 hover:text-primary" aria-label={`Bewerk ${cupType.name}`} onClick={() => {
+                             setIsEditing(cupType.id)
+                             setEditName(cupType.name)
+                             setEditCupsPerBox(cupType.cups_per_box)
+                             setEditCupsPerStack(cupType.cups_per_stack)
+                             setEditStacksPerBox(cupType.stacks_per_box)
+                           }}>
+                             <Pencil className="h-4 w-4" />
+                           </Button>
+                           <Button
+                             variant="ghost"
+                             size="icon"
+                             className="text-destructive hover:bg-destructive/15 hover:text-destructive"
+                             aria-label={`Verwijder ${cupType.name}`}
+                             onClick={() => handleDelete(cupType.id)}
+                             disabled={deletingId === cupType.id}
+                           >
+                             {deletingId === cupType.id ? (
+                               <Loader2 className="h-4 w-4 animate-spin" />
+                             ) : (
+                               <Trash2 className="h-4 w-4" />
+                             )}
+                           </Button>
+                         </div>
+                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -171,120 +197,108 @@ export default function CupTypesPage() {
             <DialogHeader>
               <DialogTitle>Nieuw bekertype</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="py-4 grid gap-4">
-              <DialogContent>
-                <div className="grid gap-2">
-                  <div>
-                    <Label htmlFor="name">Naam</Label>
-                    <Input
-                      id="name"
-                      value={newName}
-                      onChange={(e) => setNewName(e.target.value)}
-                      placeholder="Bijv. 33 cl beker"
-                      autoFocus
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <div>
-                      <Label htmlFor="cups_per_box">Bekers per box</Label>
-                      <Input
-                        type="number"
-                        id="cups_per_box"
-                        value={String(editCupsPerBox)}
-                        onChange={(e) => setEditCupsPerBox(parseInt(e.target.value) || 0)}
-                        min="0"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="cups_per_stack">Bekers per stapel</Label>
-                      <Input
-                        type="number"
-                        id="cups_per_stack"
-                        value={String(editCupsPerStack)}
-                        onChange={(e) => setEditCupsPerStack(parseInt(e.target.value) || 0)}
-                        min="0"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="stacks_per_box">Stapels per box</Label>
-                      <Input
-                        type="number"
-                        id="stacks_per_box"
-                        value={String(editStacksPerBox)}
-                        onChange={(e) => setEditStacksPerBox(parseInt(e.target.value) || 0)}
-                        min="0"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </DialogContent>
+            <form onSubmit={handleCreate} className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="name">Naam</Label>
+                <Input
+                  id="name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Bijv. 33 cl beker"
+                  autoFocus
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="cups_per_box">Bekers per box</Label>
+                <Input
+                  type="number"
+                  id="cups_per_box"
+                  value={String(newCupsPerBox)}
+                  onChange={(e) => setNewCupsPerBox(parseInt(e.target.value) || 0)}
+                  min="0"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="cups_per_stack">Bekers per stapel</Label>
+                <Input
+                  type="number"
+                  id="cups_per_stack"
+                  value={String(newCupsPerStack)}
+                  onChange={(e) => setNewCupsPerStack(parseInt(e.target.value) || 0)}
+                  min="0"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="stacks_per_box">Stapels per box</Label>
+                <Input
+                  type="number"
+                  id="stacks_per_box"
+                  value={String(newStacksPerBox)}
+                  onChange={(e) => setNewStacksPerBox(parseInt(e.target.value) || 0)}
+                  min="0"
+                />
+              </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setIsCreating(false)}>Annuleren</Button>
-                <Button type="submit" disabled={!newName.trim()}>
-{loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : " "}{" "}
-                   {isCreating ? "Aanmaken..." : "Aanmaken"}
+                <Button type="button" variant="cancel" onClick={() => setIsCreating(false)}>Annuleren</Button>
+                <Button type="submit" disabled={!newName.trim() || saving}>
+                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Aanmaken
                 </Button>
               </DialogFooter>
             </form>
           </DialogContent>
         </Dialog>
 
-        <Dialog open={!!isEditing} onOpenChange={setIsEditing}>
+        <Dialog open={isEditing !== null} onOpenChange={(open) => { if (!open) setIsEditing(null) }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Bekertype bewerken</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleUpdate} className="py-4 grid gap-4">
-              <DialogContent>
-                <div className="grid gap-2">
-                  <div>
-                    <Label htmlFor="name">Naam</Label>
-                    <Input
-                      id="name"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      placeholder="Wijzig de naam"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <div>
-                      <Label htmlFor="cups_per_box">Bekers per box</Label>
-                      <Input
-                        type="number"
-                        id="cups_per_box"
-                        value={String(editCupsPerBox)}
-                        onChange={(e) => setEditCupsPerBox(parseInt(e.target.value) || 0)}
-                        min="0"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="cups_per_stack">Bekers per stapel</Label>
-                      <Input
-                        type="number"
-                        id="cups_per_stack"
-                        value={String(editCupsPerStack)}
-                        onChange={(e) => setEditCupsPerStack(parseInt(e.target.value) || 0)}
-                        min="0"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="stacks_per_box">Stapels per box</Label>
-                      <Input
-                        type="number"
-                        id="stacks_per_box"
-                        value={String(editStacksPerBox)}
-                        onChange={(e) => setEditStacksPerBox(parseInt(e.target.value) || 0)}
-                        min="0"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </DialogContent>
+            <form onSubmit={handleUpdate} className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="edit-name">Naam</Label>
+                <Input
+                  id="edit-name"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Wijzig de naam"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="edit-cups_per_box">Bekers per box</Label>
+                <Input
+                  type="number"
+                  id="edit-cups_per_box"
+                  value={String(editCupsPerBox)}
+                  onChange={(e) => setEditCupsPerBox(parseInt(e.target.value) || 0)}
+                  min="0"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="edit-cups_per_stack">Bekers per stapel</Label>
+                <Input
+                  type="number"
+                  id="edit-cups_per_stack"
+                  value={String(editCupsPerStack)}
+                  onChange={(e) => setEditCupsPerStack(parseInt(e.target.value) || 0)}
+                  min="0"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="edit-stacks_per_box">Stapels per box</Label>
+                <Input
+                  type="number"
+                  id="edit-stacks_per_box"
+                  value={String(editStacksPerBox)}
+                  onChange={(e) => setEditStacksPerBox(parseInt(e.target.value) || 0)}
+                  min="0"
+                />
+              </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setIsEditing(null)}>Annuleren</Button>
-                <Button type="submit" disabled={!editName.trim()}>
-                  {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : " "}{" "}
-                  {isEditing ? "Opslaan..." : "Opslaan"}
+                <Button type="button" variant="cancel" onClick={() => setIsEditing(null)}>Annuleren</Button>
+                <Button type="submit" disabled={!editName.trim() || saving}>
+                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Opslaan
                 </Button>
               </DialogFooter>
             </form>
