@@ -291,13 +291,13 @@ export default function ProjectDetailPage() {
   const isActive = project.status === "active";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <NavBar active={isActive ? "active" : "completed"} />
 
       <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-28 pt-4 md:pb-10 md:pt-24">
         <div className="mb-4">
           <Link
-            href="/"
+            href={isActive ? "/projects" : "/history"}
             className="text-sm text-muted-foreground hover:text-foreground"
           >
             ← Terug naar projecten

@@ -10,6 +10,7 @@ func Setup(app *fiber.App) {
 	api := app.Group("/api")
 
 	// Projects
+	api.Get("/projects/completed", handlers.GetCompletedProjects)
 	api.Get("/projects", handlers.GetProjects)
 	api.Post("/projects", handlers.CreateProject)
 	api.Get("/projects/:id", handlers.GetProject)

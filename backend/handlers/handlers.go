@@ -33,6 +33,12 @@ func GetProjects(c *fiber.Ctx) error {
 	return c.JSON(projects)
 }
 
+func GetCompletedProjects(c *fiber.Ctx) error {
+	projects := make([]models.Project, 0)
+	database.DB.Preload("Laadbonnen.CupTypes").Preload("Retourbonnen.CupTypes").Preload("Wasrapporten.CupRows").Where("status = ?", "completed").Find(&projects)
+	return c.JSON(projects)
+}
+
 func CreateProject(c *fiber.Ctx) error {
 	var input struct {
 		Name string `json:"name"`
@@ -584,17 +590,20 @@ func DeleteCupType(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "Cup type not found")
 	}
 	var count int64
-	database.DB.Model(&models.Laadbon{}).Where("cup_type = ?", cupType.Name).Count(&count)
+	// Controleer of dit cup-type wordt gebruikt in laadbonnen
+	database.DB.Model(&models.LaadbonCupType{}).Where("cup_type = ?", cupType.Name).Count(&count)
 	if count > 0 {
-		return fiber.NewError(fiber.StatusConflict, "This cup type is used in laadbonnens and cannot be deleted")
+		return fiber.NewError(fiber.StatusConflict, "Dit cup-type wordt gebruikt in laadbonnen en kan niet worden verwijderd")
 	}
+	// Controleer of dit cup-type wordt gebruikt in retourbonnen
 	database.DB.Model(&models.RetourbonCupType{}).Where("name = ?", cupType.Name).Count(&count)
 	if count > 0 {
-		return fiber.NewError(fiber.StatusConflict, "This cup type is used in retourbonnen and cannot be deleted")
+		return fiber.NewError(fiber.StatusConflict, "Dit cup-type wordt gebruikt in retourbonnen en kan niet worden verwijderd")
 	}
+	// Controleer of dit cup-type wordt gebruikt in wasrapporten
 	database.DB.Model(&models.WasrapportCupRow{}).Where("cup_type = ?", cupType.Name).Count(&count)
 	if count > 0 {
-		return fiber.NewError(fiber.StatusConflict, "This cup type is used in wasrapporten and cannot be deleted")
+		return fiber.NewError(fiber.StatusConflict, "Dit cup-type wordt gebruikt in wasrapporten en kan niet worden verwijderd")
 	}
 	database.DB.Delete(&cupType)
 	return c.SendStatus(fiber.StatusNoContent)

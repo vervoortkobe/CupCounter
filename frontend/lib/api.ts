@@ -56,6 +56,7 @@ export const api = {
     delete: (id: string) => fetchApi<void>(`/projects/${id}`, { method: "DELETE" }),
     complete: (id: string) => fetchApi<Project>(`/projects/${id}/complete`, { method: "PATCH" }),
     reopen: (id: string) => fetchApi<Project>(`/projects/${id}/reopen`, { method: "PATCH" }),
+    completed: () => fetchApi<Project[]>("/projects/completed"),
   },
 
   loadNotes: {

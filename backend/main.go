@@ -4,6 +4,8 @@ import (
 	"cupcounter-backend/database"
 	"cupcounter-backend/routes"
 
+	"os"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/logger"
@@ -30,5 +32,9 @@ func main() {
 
 	routes.Setup(app)
 
-	app.Listen(":8080")
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	app.Listen(":" + port)
 }
