@@ -143,10 +143,9 @@ export default function CupTypesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 pb-24 pt-4 md:pt-20 text-slate-900">
       <NavBar active="cup-types" />
-
-      <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-28 pt-4 md:pb-10 md:pt-24">
+      <div className="mx-auto max-w-7xl px-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl text-slate-900">
@@ -170,19 +169,19 @@ export default function CupTypesPage() {
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : cupTypes.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-              <CupSoda className="mb-2 h-12 w-12 text-primary" />
-              <p className="text-base font-semibold text-foreground">
+          <Card className="border-slate-200 bg-white text-center p-8 shadow-sm">
+            <CardContent className="flex flex-col items-center justify-center gap-2 pt-6">
+              <CupSoda className="h-12 w-12 text-[#7EB346] mb-1" />
+              <h3 className="text-lg font-semibold text-slate-900">
                 Geen bekertypes
-              </p>
-              <p className="text-sm text-muted-foreground">
+              </h3>
+              <p className="text-sm text-slate-500">
                 Maak een nieuw bekertype aan om te beginnen.
               </p>
             </CardContent>
           </Card>
         ) : (
-          <Card>
+          <Card className="border-slate-200 bg-white overflow-hidden shadow-sm">
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
@@ -400,7 +399,7 @@ export default function CupTypesPage() {
             </form>
           </DialogContent>
         </Dialog>
-      </main>
+      </div>
     </div>
   );
 }
